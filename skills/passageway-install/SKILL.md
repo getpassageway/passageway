@@ -17,7 +17,7 @@ First look at what is there and what is current:
 
 ```bash
 uv tool list --show-with | grep -A3 '^passageway '     # the installed version and its connectors, or nothing
-curl -s https://api.github.com/repos/getpassageway/passageway/releases/latest | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'])"
+curl -s https://pypi.org/pypi/passageway/json | python3 -c "import json,sys; print(json.load(sys.stdin)['info']['version'])"   # the latest release
 ```
 
 - **Not installed:** **install** (below), at the latest release.
@@ -25,7 +25,7 @@ curl -s https://api.github.com/repos/getpassageway/passageway/releases/latest | 
 - **Installed and current:** say so, and check the service and `/health` instead (or hand over to `/passageway-status`).
 - **Remove**, only when asked: stop and remove the service, `uv tool uninstall passageway`; the config folder stays.
 
-`<tag>` below is the latest release, e.g. `v0.2.4`.
+`<version>` below is the latest release, e.g. `0.3.0`.
 
 **Several instances** (https://passageway.marceltov.de/configuration/#several-instances). One installation can run several servers side by side, one per Claude setup, each with its own sources, password and port. `ls -d ~/.config/passageway*/` lists what exists: `~/.config/passageway/` is the default instance, `~/.config/passageway-<name>/` instance `<name>`. On a machine with only named instances there is no default: every command needs `--instance`. When the user wants a separate passageway for this Claude (work, a customer), ask for a name (lowercase letters, digits, hyphens) and install that instance: the installation (step 2) is shared, steps 3 to 7 are per instance, with these differences:
 
@@ -42,13 +42,10 @@ The built-in embedder's model is shared, so a second instance does not download 
 2. Ask which sources to index (a folder of markdown, Trilium, Confluence, Wikipedia; several are fine) and install passageway with those connectors in one environment:
 
    ```bash
-   uv tool install \
-     --with 'passageway-connector-trilium @ git+https://github.com/getpassageway/passageway@<tag>#subdirectory=connectors/trilium' \
-     --with 'passageway-connector-markdown @ git+https://github.com/getpassageway/passageway@<tag>#subdirectory=connectors/markdown' \
-     git+https://github.com/getpassageway/passageway@<tag>
+   uv tool install 'passageway[trilium,markdown]==<version>'
    ```
 
-   The packages are `passageway-connector-<name>` under `connectors/<name>`, all from the same `<tag>`. The command replaces the set, so list every connector the user wants. `passageway --help` must then work.
+   Each connector is an extra named after it (`markdown`, `trilium`, `confluence`, `wikipedia`, `llmstxt`, `sitemap`; `openai` is the OpenAI-compatible embedder), pinned to the same release. The command replaces the set, so list every connector the user wants. `passageway --help` must then work.
 3. `passageway init`: creates `~/.config/passageway/` with a generated `password` (0600) and a sample `passageway.toml`; rerunning keeps what is there.
 4. Write the sources with `/passageway-add-source` (one `[[connector]]` each, secrets as `env:NAME` references). For every `NAME` referenced, add a line `NAME=` to `~/.config/passageway/env` (create it with `umask 077`, `chmod 600`), then ask the user to fill the values in that file with their editor, not in the chat. Leave the file out when no connector needs a secret.
 5. Run it as a service.
@@ -104,6 +101,6 @@ The built-in embedder's model is shared, so a second instance does not download 
 
 ## Upgrade
 
-1. Take the connectors from `uv tool list --show-with` (each `passageway-connector-<name>`) and run the `uv tool install` command from step 2 with exactly those, at `<tag>`, plus `--reinstall`. Leaving one out would uninstall it and break its source.
+1. Take the connectors from `uv tool list --show-extras --show-with`: an installation from PyPI lists them as extras, one from before 0.3.0 as `--with` packages `passageway-connector-<name>` (their extra is `<name>`, `passageway-embedder-openai` is `openai`). Run the `uv tool install` command from step 2 with exactly those as extras, at `<version>`, plus `--reinstall`. Leaving one out would uninstall it and break its source.
 2. Restart the service of every instance (step 5; `ls -d ~/.config/passageway*/` lists them), since they all run from this installation. Nothing in their config folders changes.
-3. Wait for `/health` to be `"ok"` again, check that `uv tool list` shows the new version, and tell the user: from which version to which, and the release notes link `https://github.com/getpassageway/passageway/releases/tag/<tag>`.
+3. Wait for `/health` to be `"ok"` again, check that `uv tool list` shows the new version, and tell the user: from which version to which, and the release notes link `https://github.com/getpassageway/passageway/releases/tag/v<version>`.

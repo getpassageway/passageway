@@ -127,7 +127,7 @@ def test_the_sdk_is_versioned_with_the_core_and_documented():
 def test_the_guide_tells_how_to_run_and_register_an_sdk_connector():
     guide = (ROOT / "docs" / "guides" / "write-a-connector.md").read_text()
     assert "uv add git+" not in guide  # fails for a lone script: there is no pyproject.toml
-    assert "uv run --with 'passageway-sdk @ git+" in guide  # trying it by hand
+    assert "uv run --with passageway-sdk " in guide  # trying it by hand, from PyPI
     assert "$(uv tool dir)/passageway/bin/python" in guide  # registering it: the interpreter that has the SDK
 
 

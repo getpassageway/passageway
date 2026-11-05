@@ -39,12 +39,10 @@ Five steps, in this order; each is a section below.
 ## 1. Install
 
 ```bash
-uv tool install \
-  --with 'passageway-connector-wikipedia @ git+https://github.com/getpassageway/passageway#subdirectory=connectors/wikipedia' \
-  git+https://github.com/getpassageway/passageway
+uv tool install 'passageway[wikipedia]'
 ```
 
-This installs passageway and the Wikipedia connector into one environment. A connector is a separate package, so add `--with` for every bundled connector you want to run. The [Markdown](connectors/markdown.md), [Trilium](connectors/trilium.md) and [Confluence](connectors/confluence.md) connectors are installed the same way, with `connectors/markdown`, `connectors/trilium` or `connectors/confluence` as the subdirectory and the packages `passageway-connector-markdown`, `passageway-connector-trilium` and `passageway-connector-confluence`.
+This installs passageway from [PyPI](https://pypi.org/project/passageway/) with the Wikipedia connector, in one environment. Each bundled connector is an extra, pinned to the same release: `wikipedia`, `markdown`, `trilium`, `confluence`, `llmstxt` and `sitemap`, and `openai` for the [OpenAI-compatible embedder](embedders/openai.md); `all` is every one of them. Name every extra you want in one command, such as `uv tool install 'passageway[markdown,trilium]'`: a later `uv tool install` replaces the set. `uv tool upgrade passageway` moves to a new release with the same extras.
 
 ## 2. The embedding model
 
