@@ -1088,7 +1088,7 @@ requires-dist = [
     { name = "passageway-embedder-openai", marker = "extra == 'openai'", editable = "embedders/openai" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "sentencepiece", specifier = ">=0.2.2" },
-    { name = "sesamcp", git = "https://github.com/Marceltov/sesamcp?rev=9b631307f5f1e9bc3776e5ddf980059e1f618128" },
+    { name = "sesamcp", git = "https://github.com/Marceltov/sesamcp?subdirectory=python&rev=705fcce92e572466979a821b99cb3fe764a04929" },
     { name = "sqlite-vec", specifier = ">=0.1.6" },
     { name = "starlette", specifier = ">=0.40" },
     { name = "tokenizers", specifier = ">=0.20" },
@@ -2044,7 +2044,7 @@ wheels = [
 [[package]]
 name = "sesamcp"
 version = "0.2.0"
-source = { git = "https://github.com/Marceltov/sesamcp?rev=9b631307f5f1e9bc3776e5ddf980059e1f618128#9b631307f5f1e9bc3776e5ddf980059e1f618128" }
+source = { git = "https://github.com/Marceltov/sesamcp?subdirectory=python&rev=705fcce92e572466979a821b99cb3fe764a04929#705fcce92e572466979a821b99cb3fe764a04929" }
 dependencies = [
     { name = "argon2-cffi" },
     { name = "fastmcp" },
