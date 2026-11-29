@@ -2,7 +2,7 @@
 
 Routes: GET /health (open), POST /recall (Claude Code hook), /mcp (MCP `recall` tool). The static
 Bearer token is PASSAGEWAY_LOGIN_PASSWORD. With PASSAGEWAY_BASE_URL set, /mcp also takes OAuth tokens from a
-login with that password (mcp-login-oauth) and the OAuth routes are open; /recall stays static-only.
+login with that password (Sesamcp) and the OAuth routes are open; /recall stays static-only.
 """
 
 import asyncio
@@ -18,7 +18,7 @@ import time
 import anyio
 from fastmcp import FastMCP
 from fastmcp.server.auth import OAuthProvider
-from mcp_login_oauth import LoginField, LoginOAuthProvider, LoginRejected, build_store
+from sesamcp.signin import LoginField, LoginOAuthProvider, LoginRejected, build_store
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse

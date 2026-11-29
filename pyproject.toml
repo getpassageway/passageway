@@ -12,11 +12,11 @@ license = "PolyForm-Noncommercial-1.0.0"
 dependencies = [
     "fastmcp>=3.0.0",
     "httpx>=0.28.1",
-    "mcp-login-oauth>=0.2.3",
     "numpy>=2.0",
     "onnxruntime>=1.20",
     "pyyaml>=6.0",
     "sentencepiece>=0.2.2",
+    "sesamcp>=0.2.0",
     "sqlite-vec>=0.1.6",
     "starlette>=0.40",
     "tokenizers>=0.20",
@@ -46,6 +46,8 @@ exclude = ["corpus"]  # CC BY-SA text, not part of the AGPL package
 packages = ["passageway"]
 
 [tool.uv.sources]
+# until sesamcp 0.2.0 is on PyPI; the image's builder has no git
+sesamcp = { git = "https://github.com/Marceltov/sesamcp", rev = "9b631307f5f1e9bc3776e5ddf980059e1f618128" }
 passageway-connector-wikipedia = { workspace = true }
 passageway-connector-markdown = { workspace = true }
 passageway-connector-llmstxt = { workspace = true }
