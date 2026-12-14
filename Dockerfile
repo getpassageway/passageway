@@ -37,7 +37,11 @@ COPY --from=model /models /models
 # --build-arg WITH_BROWSER=1: Chromium for the sitemap connector's RENDER (about 400 MB more).
 ARG WITH_BROWSER=0
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN if [ "$WITH_BROWSER" = 1 ]; then /app/.venv/bin/playwright install --with-deps chromium && chmod -R a+rX /ms-playwright; fi
+# Playwright's own Node needs libatomic1 before `install --with-deps` can install anything (Playwright 1.65, #179).
+RUN if [ "$WITH_BROWSER" = 1 ]; then \
+      apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/* \
+      && /app/.venv/bin/playwright install --with-deps chromium && chmod -R a+rX /ms-playwright; \
+    fi
 RUN useradd --system --create-home --uid 1000 passageway && mkdir -p /data /config && chown passageway /data
 LABEL org.opencontainers.image.source="https://github.com/getpassageway/passageway" \
       org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0"
