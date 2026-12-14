@@ -28,7 +28,7 @@ from passageway.config import (DEFAULT_TOOL_DESCRIPTION, Config, ConfigError, in
                                take_instance_argument)
 from passageway.embed import Embedder, EmbedderError
 from passageway.index import Index
-from passageway.rank import Hit, RankParams, embed_query, rank
+from passageway.rank import Hit, RankParams, embed_query, pick_diverse, rank
 from passageway.protocol import Connector
 from passageway.render import fit, render
 from passageway.sessions import SessionMemory
@@ -96,7 +96,8 @@ class Engine:
                 hits += rank(name, index, self.embedder, query, cwd, self.params, limit, qvec)
             except Exception:  # one broken source must not take the answers of the others with it
                 log.exception("recall failed for source %s", name)
-        return sorted(hits, key=lambda h: -h.score)[:limit]
+        return pick_diverse(sorted(hits, key=lambda h: -h.score), lambda h: h.score, lambda h: h.vector,
+                            self.params.diversity, limit)
 
     # -- sync --------------------------------------------------------------------------------
 
