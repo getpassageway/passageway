@@ -32,7 +32,7 @@ class RankParams:
     # A candidate linked to or from one of the first pass's hits gains link_boost / sqrt(its number of links): one step
     # of spreading activation, damped so that hub pages linked from everywhere don't take over. It reorders only: the
     # gate still applies to every candidate. 0 turns it off.
-    link_boost: float = 0.0
+    link_boost: float = 0.02  # measured on #166: 0.02 and 0.05 equal, 0.2 loses hits
     top_n: int = 3
     max_links: int = 3
     candidates: int = 50

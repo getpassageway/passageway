@@ -81,7 +81,8 @@ def test_a_candidate_linked_to_a_strong_hit_moves_up(idx, emb):
     idx.put("a", "Proxmox backup", "proxmox backup server schedule nightly verify jobs", links=["b"])
     idx.put("c", "Restore notes", "restore a proxmox backup from the server on a new host")
     idx.put("b", "Restore notes", "restore a proxmox backup from the server on a new host")
-    plain = rank("s", idx, emb, "proxmox backup server", params=RankParams(min_cos=0.2, min_section_words=0))
+    plain = rank("s", idx, emb, "proxmox backup server",
+                 params=RankParams(min_cos=0.2, min_section_words=0, link_boost=0.0))
     linked = rank("s", idx, emb, "proxmox backup server",
                   params=RankParams(min_cos=0.2, min_section_words=0, link_boost=0.05))
     assert [h.item_id for h in plain][1:] == ["c", "b"]
