@@ -96,7 +96,10 @@ def embed_query(embedder: Embedder, query: str) -> np.ndarray:
 
 
 def _has_content(section: SectionHit, params: RankParams) -> bool:
-    return len(query_terms(section.text or "")) >= params.min_section_words
+    text = section.text or ""
+    if len(text) >= 25 * params.min_section_words:  # cheap: a longer section is never near-empty
+        return True
+    return len(query_terms(text)) >= params.min_section_words
 
 
 def _gather(index: Index, embedder: Embedder, query: str, params: RankParams,
@@ -108,13 +111,12 @@ def _gather(index: Index, embedder: Embedder, query: str, params: RankParams,
         c = candidates.setdefault(hit.section_id, _Candidate(hit))
         c.rrf += 1 / (params.rrf_k + rank_ + 1)
         c.matched_terms = hit.matched_terms
-    vec_hits = [h for h in index.vec_search(qvec, params.candidates) if _has_content(h, params)]
-    for rank_, hit in enumerate(vec_hits):
+    for rank_, hit in enumerate(h for h in index.vec_search(qvec, params.candidates) if _has_content(h, params)):
         c = candidates.setdefault(hit.section_id, _Candidate(hit))
         c.rrf += 1 / (params.rrf_k + rank_ + 1)
     vectors = index.section_vectors(list(candidates))
     for sid, c in candidates.items():
-        c.content = _has_content(c.section, params)
+        c.content = _has_content(c.section, params)  # a section found by both searches is checked twice: cheap
         if sid in vectors and c.content:
             c.cos = float(vectors[sid] @ qvec)
     return candidates, qvec
