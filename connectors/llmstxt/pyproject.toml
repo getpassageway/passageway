@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "passageway-connector-llmstxt"
-version = "0.5.0"
+version = "0.6.0"
 description = "passageway connector for the llms-full.txt of a list of websites"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "PolyForm-Noncommercial-1.0.0"
-dependencies = ["passageway-sdk[web]~=0.5.0"]
+dependencies = ["passageway-sdk[web]~=0.6.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["passageway_connector_llmstxt"]
