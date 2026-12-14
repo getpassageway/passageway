@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "passageway"
-version = "0.6.0"
+version = "0.6.1"
 description = "Retrieval for Claude over MCP: connectors feed passages, an eval harness keeps them honest"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -25,16 +25,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-confluence = ["passageway-connector-confluence==0.6.0"]
-github = ["passageway-connector-github==0.6.0"]
-llmstxt = ["passageway-connector-llmstxt==0.6.0"]
-mkdocs = ["passageway-connector-mkdocs==0.6.0"]
-markdown = ["passageway-connector-markdown==0.6.0"]
-sitemap = ["passageway-connector-sitemap==0.6.0"]
-trilium = ["passageway-connector-trilium==0.6.0"]
-wikipedia = ["passageway-connector-wikipedia==0.6.0"]
-openai = ["passageway-embedder-openai==0.6.0"]
-all = ["passageway-connector-confluence==0.6.0", "passageway-connector-github==0.6.0", "passageway-connector-llmstxt==0.6.0", "passageway-connector-markdown==0.6.0", "passageway-connector-mkdocs==0.6.0", "passageway-connector-sitemap==0.6.0", "passageway-connector-trilium==0.6.0", "passageway-connector-wikipedia==0.6.0", "passageway-embedder-openai==0.6.0"]
+confluence = ["passageway-connector-confluence==0.6.1"]
+github = ["passageway-connector-github==0.6.1"]
+llmstxt = ["passageway-connector-llmstxt==0.6.1"]
+mkdocs = ["passageway-connector-mkdocs==0.6.1"]
+markdown = ["passageway-connector-markdown==0.6.1"]
+sitemap = ["passageway-connector-sitemap==0.6.1"]
+trilium = ["passageway-connector-trilium==0.6.1"]
+wikipedia = ["passageway-connector-wikipedia==0.6.1"]
+openai = ["passageway-embedder-openai==0.6.1"]
+all = ["passageway-connector-confluence==0.6.1", "passageway-connector-github==0.6.1", "passageway-connector-llmstxt==0.6.1", "passageway-connector-markdown==0.6.1", "passageway-connector-mkdocs==0.6.1", "passageway-connector-sitemap==0.6.1", "passageway-connector-trilium==0.6.1", "passageway-connector-wikipedia==0.6.1", "passageway-embedder-openai==0.6.1"]
 
 [project.scripts]
 passageway = "passageway.server:main"
