@@ -24,6 +24,10 @@ class RankParams:
     # e5 similarities sit in a narrow band: live matches 0.85-0.94, unrelated questions 0.79-0.86.
     min_cos: float = 0.845
     bm25_rescue_min_terms: int = 3
+    # A section with fewer distinct content words than this (a placeholder like "Open questions: none yet", a short
+    # list of links) is embedded with little more than its title and path, and its vector sits close to any loosely
+    # worded question. It is still found by its words, never by similarity alone. 0 turns this off.
+    min_section_words: int = 5
     top_n: int = 3
     max_links: int = 3
     candidates: int = 50
@@ -49,6 +53,7 @@ class _Candidate:
     cos: float = 0.0
     rrf: float = 0.0
     matched_terms: int = 0
+    content: bool = True  # enough words to be judged by similarity (RankParams.min_section_words)
 
 
 def context_terms(cwd: str | None) -> list[str]:
@@ -90,6 +95,13 @@ def embed_query(embedder: Embedder, query: str) -> np.ndarray:
     return embedder.embed_queries([query[:EMBED_QUERY_CHARS]])[0]
 
 
+def _has_content(section: SectionHit, params: RankParams) -> bool:
+    text = section.text or ""
+    if len(text) >= 25 * params.min_section_words:  # cheap: a longer section is never near-empty
+        return True
+    return len(query_terms(text)) >= params.min_section_words
+
+
 def _gather(index: Index, embedder: Embedder, query: str, params: RankParams,
             qvec: np.ndarray | None = None) -> tuple[dict[int, _Candidate], np.ndarray]:
     if qvec is None:
@@ -99,12 +111,13 @@ def _gather(index: Index, embedder: Embedder, query: str, params: RankParams,
         c = candidates.setdefault(hit.section_id, _Candidate(hit))
         c.rrf += 1 / (params.rrf_k + rank_ + 1)
         c.matched_terms = hit.matched_terms
-    for rank_, hit in enumerate(index.vec_search(qvec, params.candidates)):
+    for rank_, hit in enumerate(h for h in index.vec_search(qvec, params.candidates) if _has_content(h, params)):
         c = candidates.setdefault(hit.section_id, _Candidate(hit))
         c.rrf += 1 / (params.rrf_k + rank_ + 1)
     vectors = index.section_vectors(list(candidates))
     for sid, c in candidates.items():
-        if sid in vectors:
+        c.content = _has_content(c.section, params)  # a section found by both searches is checked twice: cheap
+        if sid in vectors and c.content:
             c.cos = float(vectors[sid] @ qvec)
     return candidates, qvec
 
@@ -138,7 +151,7 @@ def rank(source: str, index: Index, embedder: Embedder, query: str, cwd: str | N
     for item_id, (score, c) in sorted(best.items(), key=lambda kv: -kv[1][0]):
         if len(hits) >= min(limit, params.top_n):
             break
-        if not (c.cos >= params.min_cos or c.matched_terms >= params.bm25_rescue_min_terms):
+        if not ((c.content and c.cos >= params.min_cos) or c.matched_terms >= params.bm25_rescue_min_terms):
             continue
         rec = record(item_id)
         hits.append(Hit(source, item_id, rec.title, rec.url, rec.labels, rec.path, c.section.heading,
