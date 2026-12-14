@@ -100,3 +100,35 @@ def test_a_link_never_lets_a_weak_candidate_through(idx, emb):
 def test_a_hub_gets_a_smaller_boost_than_a_leaf(idx, emb):
     from passageway.rank import link_bonus
     assert link_bonus(0.05, 1) > link_bonus(0.05, 9) > 0
+
+
+def test_a_near_duplicate_gives_way_to_a_different_passage(idx, emb):
+    idx.put("a", "Backup", "proxmox backup server nightly jobs verify")
+    idx.put("b", "Backup copy", "proxmox backup server nightly jobs verify")
+    idx.put("c", "Backup restore", "proxmox backup server restore a guest on another node")
+    plain = rank("s", idx, emb, "proxmox backup server nightly",
+                 params=RankParams(min_cos=0.1, min_section_words=0, diversity=0.0),
+                 limit=2)
+    diverse = rank("s", idx, emb, "proxmox backup server nightly",
+                   params=RankParams(min_cos=0.1, min_section_words=0, diversity=1.0), limit=2)
+    assert {h.item_id for h in plain} == {"a", "b"}
+    assert {h.item_id for h in diverse} == {"a", "c"} or {h.item_id for h in diverse} == {"b", "c"}
+
+
+def test_diversity_never_adds_a_hit_below_the_gate(idx, emb):
+    idx.put("a", "Backup", "proxmox backup server nightly jobs verify")
+    idx.put("b", "Backup copy", "proxmox backup server nightly jobs verify")
+    idx.put("z", "Lunch", "pasta and salad on friday")
+    hits = rank("s", idx, emb, "proxmox backup server nightly",
+                params=RankParams(min_cos=0.5, min_section_words=0, diversity=5.0))
+    assert {h.item_id for h in hits} == {"a", "b"}
+
+
+def test_pick_diverse_across_sources():
+    import numpy as np
+
+    from passageway.rank import pick_diverse
+    same, other = np.array([1.0, 0.0]), np.array([0.0, 1.0])
+    items = [("a", 1.0, same), ("b", 0.99, same), ("c", 0.9, other)]
+    assert [i for i, _, _ in pick_diverse(items, lambda x: x[1], lambda x: x[2], 0.0, 2)] == ["a", "b"]
+    assert [i for i, _, _ in pick_diverse(items, lambda x: x[1], lambda x: x[2], 0.5, 2)] == ["a", "c"]

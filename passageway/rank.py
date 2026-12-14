@@ -2,7 +2,7 @@
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
 import numpy as np
@@ -33,6 +33,10 @@ class RankParams:
     # of spreading activation, damped so that hub pages linked from everywhere don't take over. It reorders only: the
     # gate still applies to every candidate. 0 turns it off.
     link_boost: float = 0.02  # measured on #166: 0.02 and 0.05 equal, 0.2 loses hits
+    # Filling the top three, a candidate loses diversity × its highest cosine similarity to a passage already picked
+    # (maximal marginal relevance), so a near-duplicate gives way to a different passage. It reorders only among the
+    # candidates that pass the gate. 0 turns it off.
+    diversity: float = 0.1  # measured on #165: 0.1 and 0.25 equal, 0.5 lowers MRR
     top_n: int = 3
     max_links: int = 3
     candidates: int = 50
@@ -50,6 +54,7 @@ class Hit:
     passage: str
     score: float
     links: list[tuple[str, str]]  # (title, url) of related indexed items
+    vector: np.ndarray | None = field(default=None, repr=False, compare=False)  # its section's, for diversity
 
 
 @dataclass
@@ -98,6 +103,24 @@ def _passage(text: str, words: list[str]) -> str:
 
 def embed_query(embedder: Embedder, query: str) -> np.ndarray:
     return embedder.embed_queries([query[:EMBED_QUERY_CHARS]])[0]
+
+
+def pick_diverse(items: list, score, vector, diversity: float, k: int) -> list:
+    """The k best of items (sorted best first), each next one chosen by its score less diversity × its highest
+    similarity to one already picked."""
+    if not diversity:
+        return items[:k]
+    picked: list = []
+    rest = list(items)
+    while rest and len(picked) < k:
+        def adjusted(x):
+            v = vector(x)
+            sims = [float(v @ vector(p)) for p in picked if v is not None and vector(p) is not None]
+            return score(x) - diversity * max(sims, default=0.0)
+        chosen = max(rest, key=adjusted)  # the first of equals: the order of items breaks ties
+        picked.append(chosen)
+        rest.remove(chosen)
+    return picked
 
 
 def link_bonus(boost: float, degree: int) -> float:
@@ -169,15 +192,14 @@ def rank(source: str, index: Index, embedder: Embedder, query: str, cwd: str | N
                 if neighbours[item_id] & (strong - {item_id}):
                     best[item_id] = (score + link_bonus(params.link_boost, len(neighbours[item_id])), c)
 
+    passing = [(i, score, c) for i, (score, c) in sorted(best.items(), key=lambda kv: -kv[1][0]) if _passes(c, params)]
+    vectors = index.section_vectors([c.section.section_id for _, _, c in passing]) if params.diversity else {}
     hits: list[Hit] = []
-    for item_id, (score, c) in sorted(best.items(), key=lambda kv: -kv[1][0]):
-        if len(hits) >= min(limit, params.top_n):
-            break
-        if not _passes(c, params):
-            continue
+    for item_id, score, c in pick_diverse(passing, lambda x: x[1], lambda x: vectors.get(x[2].section.section_id),
+                                          params.diversity, min(limit, params.top_n)):
         rec = record(item_id)
         hits.append(Hit(source, item_id, rec.title, rec.url, rec.labels, rec.path, c.section.heading,
-                        _passage(c.section.text, words), score, []))
+                        _passage(c.section.text, words), score, [], vectors.get(c.section.section_id)))
 
     shown = {h.item_id for h in hits}
     candidate_items = {c.section.item_id for c in candidates.values()}
