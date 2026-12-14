@@ -74,3 +74,29 @@ def test_a_near_empty_section_is_still_found_by_its_words(idx, emb):
     idx.put("short", "Rotation", "rotate signing certificate yearly")
     hits = rank("s", idx, emb, "rotate signing certificate", params=RankParams(min_cos=2.0, min_section_words=10))
     assert [h.item_id for h in hits] == ["short"]
+
+
+def test_a_candidate_linked_to_a_strong_hit_moves_up(idx, emb):
+    # "b" and "c" match equally; "b" is linked from the best hit, so it comes first.
+    idx.put("a", "Proxmox backup", "proxmox backup server schedule nightly verify jobs", links=["b"])
+    idx.put("c", "Restore notes", "restore a proxmox backup from the server on a new host")
+    idx.put("b", "Restore notes", "restore a proxmox backup from the server on a new host")
+    plain = rank("s", idx, emb, "proxmox backup server",
+                 params=RankParams(min_cos=0.2, min_section_words=0, link_boost=0.0))
+    linked = rank("s", idx, emb, "proxmox backup server",
+                  params=RankParams(min_cos=0.2, min_section_words=0, link_boost=0.05))
+    assert [h.item_id for h in plain][1:] == ["c", "b"]
+    assert [h.item_id for h in linked][1:] == ["b", "c"]
+
+
+def test_a_link_never_lets_a_weak_candidate_through(idx, emb):
+    idx.put("a", "Proxmox backup", "proxmox backup server schedule nightly verify jobs", links=["z"])
+    idx.put("z", "Lunch", "pasta and salad on friday")
+    hits = rank("s", idx, emb, "proxmox backup server", params=RankParams(min_cos=0.9, min_section_words=0,
+                                                                            link_boost=1.0))
+    assert "z" not in [h.item_id for h in hits]
+
+
+def test_a_hub_gets_a_smaller_boost_than_a_leaf(idx, emb):
+    from passageway.rank import link_bonus
+    assert link_bonus(0.05, 1) > link_bonus(0.05, 9) > 0
