@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "passageway-connector-markdown"
-version = "0.6.0"
+version = "0.6.1"
 description = "passageway connector for a folder of markdown files with front matter"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "PolyForm-Noncommercial-1.0.0"
-dependencies = ["passageway-sdk~=0.6.0", "pyyaml>=6.0"]
+dependencies = ["passageway-sdk~=0.6.1", "pyyaml>=6.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["passageway_connector_markdown"]
