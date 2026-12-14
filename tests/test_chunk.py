@@ -31,9 +31,10 @@ def test_item_without_sections_has_no_chunks():
     assert chunks(item()) == []
 
 
-def test_passage_text_joins_title_path_heading():
+def test_passage_text_joins_title_and_heading_without_the_path():
+    # The path is left out: its words pull every section of a folder towards any question about the folder (#170).
     it = item(Section("Steps", "do it"), path=("Ops", "Sec"))
-    assert passage_text(it, chunks(it)[0]) == "Title › Ops › Sec › Steps: do it"
+    assert passage_text(it, chunks(it)[0]) == "Title › Steps: do it"
     plain = item(Section(None, "do it"))
     assert passage_text(plain, chunks(plain)[0]) == "Title: do it"
 
@@ -113,14 +114,12 @@ def test_a_word_longer_than_the_budget_is_cut_by_tokens():
     assert len(out) > 1 and max(counts) <= 200 and "".join(c.text for c in out) == word
 
 
-def test_a_long_trail_is_shortened_to_half_the_budget_keeping_its_ends():
+def test_a_long_path_does_not_reach_the_label():
     path = ("Act", *[f"Part {i} " + words(10, f"p{i}") for i in range(6)])
     it = Item("a", "Title " + words(5, "t"), "u", "1", (Section("§ 1 Heading", words(200)),), path=path)
     counter = Words(100)
     out, counts = fits(it, counter)
-    label = out[0].label
-    assert counter.count_passages([label + ": "])[0] <= 50 and max(counts) <= 100
-    assert label.startswith("Title t0") and label.endswith("§ 1 Heading") and "› … ›" in label and "Act" in label
+    assert out[0].label == "Title " + words(5, "t") + " › § 1 Heading" and max(counts) <= 100
     assert " ".join(c.text for c in out).split() == words(200).split()
 
 
