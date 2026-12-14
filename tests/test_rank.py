@@ -64,9 +64,10 @@ def test_a_near_empty_section_does_not_pass_on_similarity_alone(idx, emb):
     # sits close to any loosely worded question. It may still be found by its words, never by similarity alone.
     idx.put("empty", "Quokka habitat", "none yet")
     idx.put("full", "Quokka habitat", "quokkas live on rottnest island in dense scrub near fresh water")
-    loose = RankParams(min_cos=-1.0, min_section_words=5)
-    assert [h.item_id for h in rank("s", idx, emb, "quokka habitat", params=loose)] == ["full"]
-    assert {h.item_id for h in rank("s", idx, emb, "quokka habitat", params=RankParams(min_cos=-1.0, min_section_words=0))} == {"empty", "full"}
+    assert [h.item_id for h in rank("s", idx, emb, "quokka habitat",
+                                    params=RankParams(min_cos=-1.0, min_section_words=5))] == ["full"]
+    assert {h.item_id for h in rank("s", idx, emb, "quokka habitat",
+                                    params=RankParams(min_cos=-1.0, min_section_words=0))} == {"empty", "full"}
 
 
 def test_a_near_empty_section_is_still_found_by_its_words(idx, emb):
