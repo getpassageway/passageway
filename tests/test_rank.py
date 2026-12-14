@@ -5,7 +5,7 @@ from passageway.embed import HashEmbedder
 from passageway.index import Index, ItemRecord
 from passageway.rank import RankParams, rank
 
-PARAMS = RankParams(min_cos=0.2)
+PARAMS = RankParams(min_cos=0.2, min_section_words=0)  # these tests use short texts
 
 
 @pytest.fixture
@@ -57,3 +57,19 @@ def test_path_and_heading_reach_the_hit(idx, emb):
     idx.put("a", "Alpha", "quokka words", path=["Ops", "Sec"])
     hit = rank("s", idx, emb, "quokka words", params=PARAMS)[0]
     assert hit.path == ["Ops", "Sec"] and hit.heading == "H"
+
+
+def test_a_near_empty_section_does_not_pass_on_similarity_alone(idx, emb):
+    # A placeholder section ("Open questions: none yet") is embedded with little more than its title, so its vector
+    # sits close to any loosely worded question. It may still be found by its words, never by similarity alone.
+    idx.put("empty", "Quokka habitat", "none yet")
+    idx.put("full", "Quokka habitat", "quokkas live on rottnest island in dense scrub near fresh water")
+    loose = RankParams(min_cos=-1.0, min_section_words=5)
+    assert [h.item_id for h in rank("s", idx, emb, "quokka habitat", params=loose)] == ["full"]
+    assert {h.item_id for h in rank("s", idx, emb, "quokka habitat", params=RankParams(min_cos=-1.0, min_section_words=0))} == {"empty", "full"}
+
+
+def test_a_near_empty_section_is_still_found_by_its_words(idx, emb):
+    idx.put("short", "Rotation", "rotate signing certificate yearly")
+    hits = rank("s", idx, emb, "rotate signing certificate", params=RankParams(min_cos=2.0, min_section_words=10))
+    assert [h.item_id for h in hits] == ["short"]

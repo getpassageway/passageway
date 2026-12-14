@@ -11,8 +11,7 @@ from passageway.index import Index, SectionHit, fold, query_terms
 
 EMBED_QUERY_CHARS = 2000
 PASSAGE_CHARS = 240
-GENERIC_PATH_PARTS = {"root", "home", "src", "app", "repo", "repos", "code", "projects", "workspace", "users",
-                      "tmp", "git", "dev", "work"}
+GENERIC_PATH_PARTS = {"root", "home", "src", "app", "repo", "repos", "code", "projects", "workspace", "users", "tmp", "git", "dev", "work"}
 
 
 @dataclass
@@ -24,6 +23,10 @@ class RankParams:
     # e5 similarities sit in a narrow band: live matches 0.85-0.94, unrelated questions 0.79-0.86.
     min_cos: float = 0.845
     bm25_rescue_min_terms: int = 3
+    # A section with fewer distinct content words than this (a placeholder like "Open questions: none yet", a short
+    # list of links) is embedded with little more than its title and path, and its vector sits close to any loosely
+    # worded question. It is still found by its words, never by similarity alone. 0 turns this off.
+    min_section_words: int = 5
     top_n: int = 3
     max_links: int = 3
     candidates: int = 50
@@ -49,6 +52,7 @@ class _Candidate:
     cos: float = 0.0
     rrf: float = 0.0
     matched_terms: int = 0
+    content: bool = True  # enough words to be judged by similarity (RankParams.min_section_words)
 
 
 def context_terms(cwd: str | None) -> list[str]:
@@ -90,8 +94,11 @@ def embed_query(embedder: Embedder, query: str) -> np.ndarray:
     return embedder.embed_queries([query[:EMBED_QUERY_CHARS]])[0]
 
 
-def _gather(index: Index, embedder: Embedder, query: str, params: RankParams,
-            qvec: np.ndarray | None = None) -> tuple[dict[int, _Candidate], np.ndarray]:
+def _has_content(section: SectionHit, params: RankParams) -> bool:
+    return len(query_terms(section.text or "")) >= params.min_section_words
+
+
+def _gather(index: Index, embedder: Embedder, query: str, params: RankParams, qvec: np.ndarray | None = None) -> tuple[dict[int, _Candidate], np.ndarray]:
     if qvec is None:
         qvec = embed_query(embedder, query)
     candidates: dict[int, _Candidate] = {}
@@ -99,18 +106,28 @@ def _gather(index: Index, embedder: Embedder, query: str, params: RankParams,
         c = candidates.setdefault(hit.section_id, _Candidate(hit))
         c.rrf += 1 / (params.rrf_k + rank_ + 1)
         c.matched_terms = hit.matched_terms
-    for rank_, hit in enumerate(index.vec_search(qvec, params.candidates)):
+    vec_hits = [h for h in index.vec_search(qvec, params.candidates) if _has_content(h, params)]
+    for rank_, hit in enumerate(vec_hits):
         c = candidates.setdefault(hit.section_id, _Candidate(hit))
         c.rrf += 1 / (params.rrf_k + rank_ + 1)
     vectors = index.section_vectors(list(candidates))
     for sid, c in candidates.items():
-        if sid in vectors:
+        c.content = _has_content(c.section, params)
+        if sid in vectors and c.content:
             c.cos = float(vectors[sid] @ qvec)
     return candidates, qvec
 
 
-def rank(source: str, index: Index, embedder: Embedder, query: str, cwd: str | None = None,
-         params: RankParams = RankParams(), limit: int = 3, qvec: np.ndarray | None = None) -> list[Hit]:
+def rank(
+    source: str,
+    index: Index,
+    embedder: Embedder,
+    query: str,
+    cwd: str | None = None,
+    params: RankParams = RankParams(),
+    limit: int = 3,
+    qvec: np.ndarray | None = None,
+) -> list[Hit]:
     words = query_terms(query)
     candidates, _ = _gather(index, embedder, query, params, qvec)
     if not candidates:
@@ -138,16 +155,15 @@ def rank(source: str, index: Index, embedder: Embedder, query: str, cwd: str | N
     for item_id, (score, c) in sorted(best.items(), key=lambda kv: -kv[1][0]):
         if len(hits) >= min(limit, params.top_n):
             break
-        if not (c.cos >= params.min_cos or c.matched_terms >= params.bm25_rescue_min_terms):
+        if not ((c.content and c.cos >= params.min_cos) or c.matched_terms >= params.bm25_rescue_min_terms):
             continue
         rec = record(item_id)
-        hits.append(Hit(source, item_id, rec.title, rec.url, rec.labels, rec.path, c.section.heading,
-                        _passage(c.section.text, words), score, []))
+        hits.append(Hit(source, item_id, rec.title, rec.url, rec.labels, rec.path, c.section.heading, _passage(c.section.text, words), score, []))
 
     shown = {h.item_id for h in hits}
     candidate_items = {c.section.item_id for c in candidates.values()}
     for hit in hits:
         related = [(i, t, u) for i, t, u in index.links(hit.item_id) if i not in shown]
-        for _, title, url in sorted(related, key=lambda r: (r[0] not in candidate_items, r[0]))[:params.max_links]:
+        for _, title, url in sorted(related, key=lambda r: (r[0] not in candidate_items, r[0]))[: params.max_links]:
             hit.links.append((title, url))
     return hits
