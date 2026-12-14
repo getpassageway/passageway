@@ -73,7 +73,9 @@ def split_text(text: str, cap: int = MAX_CHARS) -> list[str]:
 
 
 def full_label(item: Item, heading: str | None) -> str:
-    return " › ".join([item.title, *item.path, *([heading] if heading else [])])
+    """What goes in front of a piece when it is embedded: the title and the heading. Not the path: its words are shared
+    by every item in a folder and pull all of them towards any question about it (#170)."""
+    return " › ".join([item.title, *([heading] if heading else [])])
 
 
 def chunks(item: Item, counter: TokenCounter | None = None) -> list[Chunk]:
@@ -164,33 +166,26 @@ def _cut_by_tokens(word: str, fits) -> list[str]:
 
 
 def _fit_label(item: Item, heading: str | None, counter: TokenCounter, half: int) -> str:
-    """The item's trail, shortened until it takes at most half the budget: the middle of the path first (the first
-    part and the part nearest the heading stay longest), then the end of the title, then the end of the heading."""
-    title, path, head = item.title, list(item.path), heading or ""
+    """The item's label (full_label), shortened until it takes at most half the budget: the end of the title first,
+    then the end of the heading."""
+    title, head = item.title, heading or ""
 
-    def label(t: str, p: list[str], h: str) -> str:
-        return " › ".join([t, *p, *([h] if h else [])])
+    def label(t: str, h: str) -> str:
+        return " › ".join([t, *([h] if h else [])])
 
     def ok(text: str) -> bool:
         return counter.count_passages([f"{text}: "])[0] <= half
 
-    current = label(title, path, head)
+    current = label(title, head)
     if ok(current):
         return current
-    tail = path[1:]
-    while tail:
-        tail.pop(0)
-        path = [item.path[0], ELLIPSIS, *tail]
-        current = label(title, path, head)
-        if ok(current):
-            return current
-    for cut in (0, 2):  # the title, then the heading
+    for cut in (0, 1):  # the title, then the heading
         words = (title if cut == 0 else head).split()
         while len(words) > 1:
             words.pop()
             short = " ".join(words) + " " + ELLIPSIS
             title, head = (short, head) if cut == 0 else (title, short)
-            current = label(title, path, head)
+            current = label(title, head)
             if ok(current):
                 return current
     return current
