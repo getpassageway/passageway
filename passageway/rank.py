@@ -1,5 +1,6 @@
 """Hybrid ranking: FTS5 + vectors fused by reciprocal rank, scaled by item weight, gated by relevance."""
 
+import math
 import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -28,6 +29,10 @@ class RankParams:
     # list of links) is embedded with little more than its title and path, and its vector sits close to any loosely
     # worded question. It is still found by its words, never by similarity alone. 0 turns this off.
     min_section_words: int = 5
+    # A candidate linked to or from one of the first pass's hits gains link_boost / sqrt(its number of links): one step
+    # of spreading activation, damped so that hub pages linked from everywhere don't take over. It reorders only: the
+    # gate still applies to every candidate. 0 turns it off.
+    link_boost: float = 0.0
     top_n: int = 3
     max_links: int = 3
     candidates: int = 50
@@ -95,6 +100,14 @@ def embed_query(embedder: Embedder, query: str) -> np.ndarray:
     return embedder.embed_queries([query[:EMBED_QUERY_CHARS]])[0]
 
 
+def link_bonus(boost: float, degree: int) -> float:
+    return boost / math.sqrt(max(1, degree))
+
+
+def _passes(c: _Candidate, params: RankParams) -> bool:
+    return (c.content and c.cos >= params.min_cos) or c.matched_terms >= params.bm25_rescue_min_terms
+
+
 def _has_content(section: SectionHit, params: RankParams) -> bool:
     text = section.text or ""
     if len(text) >= 25 * params.min_section_words:  # cheap: a longer section is never near-empty
@@ -147,11 +160,20 @@ def rank(source: str, index: Index, embedder: Embedder, query: str, cwd: str | N
         if rec.item_id not in best or score > best[rec.item_id][0]:
             best[rec.item_id] = (score, c)
 
+    if params.link_boost and best:
+        first = [i for i, (_, c) in sorted(best.items(), key=lambda kv: -kv[1][0]) if _passes(c, params)]
+        strong = set(first[:params.top_n])
+        if strong:
+            neighbours = index.neighbours(list(best))
+            for item_id, (score, c) in list(best.items()):
+                if neighbours[item_id] & (strong - {item_id}):
+                    best[item_id] = (score + link_bonus(params.link_boost, len(neighbours[item_id])), c)
+
     hits: list[Hit] = []
     for item_id, (score, c) in sorted(best.items(), key=lambda kv: -kv[1][0]):
         if len(hits) >= min(limit, params.top_n):
             break
-        if not ((c.content and c.cos >= params.min_cos) or c.matched_terms >= params.bm25_rescue_min_terms):
+        if not _passes(c, params):
             continue
         rec = record(item_id)
         hits.append(Hit(source, item_id, rec.title, rec.url, rec.labels, rec.path, c.section.heading,

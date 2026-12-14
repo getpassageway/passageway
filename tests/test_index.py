@@ -82,3 +82,11 @@ def test_a_failed_write_rolls_back_and_the_index_stays_usable(idx, emb, monkeypa
     assert idx.versions() == {"a": "1"}  # nothing was half-deleted
     idx.delete_item("a")  # would fail with "cannot start a transaction within a transaction" without a rollback
     assert idx.versions() == {}
+
+
+def test_neighbours_go_both_ways_and_degree_counts_them(idx, emb):
+    put(idx, emb, rec("a", links=["b"]), "text a")
+    put(idx, emb, rec("b", title="Beta"), "text b")
+    put(idx, emb, rec("c", title="Gamma", links=["a", "gone"]), "text c")
+    assert idx.neighbours(["a"]) == {"a": {"b", "c"}}
+    assert idx.neighbours(["b", "c"]) == {"b": {"a"}, "c": {"a"}}

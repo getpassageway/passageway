@@ -196,6 +196,25 @@ class Index:
                 "SELECT i.item_id, i.title, i.url FROM links l JOIN items i ON i.item_id = l.dst "
                 "WHERE l.src = ? ORDER BY i.item_id", (item_id,)).fetchall()
 
+    def neighbours(self, item_ids: list[str]) -> dict[str, set[str]]:
+        """The indexed items each of these links to or is linked from."""
+        out: dict[str, set[str]] = {i: set() for i in item_ids}
+        if not item_ids:
+            return out
+        marks = ",".join("?" * len(item_ids))
+        with self.lock:
+            rows = self._db.execute(
+                f"SELECT l.src, l.dst FROM links l JOIN items s ON s.item_id = l.src JOIN items d ON d.item_id = l.dst "
+                f"WHERE l.src IN ({marks}) OR l.dst IN ({marks})", [*item_ids, *item_ids]).fetchall()
+        for src, dst in rows:
+            if src == dst:
+                continue
+            if src in out:
+                out[src].add(dst)
+            if dst in out:
+                out[dst].add(src)
+        return out
+
     def _query_terms(self, query: str) -> list[str]:
         unique = query_terms(query)
         if len(unique) <= MAX_QUERY_TERMS:
